@@ -36,16 +36,16 @@
     "puppeteer-core": "^24.36.1"
   },
   "devDependencies": {
-    "@douglasneuroinformatics/eslint-config": "^5.3.7",
-    "@douglasneuroinformatics/prettier-config": "^0.3.0",
-    "@douglasneuroinformatics/semantic-release": "^0.2.1",
-    "@douglasneuroinformatics/tsconfig": "^1.0.5",
-    "@types/node": "25.x",
+    "@douglasneuroinformatics/eslint-config": "^6.0.0",
+    "@douglasneuroinformatics/prettier-config": "^0.4.0",
+    "@douglasneuroinformatics/semantic-release": "^0.2.2",
+    "@douglasneuroinformatics/tsconfig": "^2.0.0",
+    "@types/node": "26.x",
     "eslint": "^9.39.2",
     "husky": "^9.1.7",
     "prettier": "^3.8.1",
     "type-fest": "^5.4.2",
-    "typescript": "5.9.x"
+    "typescript": "6.0.x"
   },
   "commitlint": {
     "extends": [
