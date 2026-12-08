@@ -1,73 +1,89 @@
 #!/usr/bin/env node
 
-import { Command } from 'commander';
-import puppeteer from 'puppeteer-core';
+import { readFile } from 'node:fs/promises';
+import { parseEnv } from 'node:util';
+
+import { Command, Option } from 'commander';
 
 import packageConfig from '../package.json' with { type: 'json' };
+import { approveTimesheets } from './timebot.js';
 
-async function action(this: Command) {
-  const { password, username } = this.opts<{ password: string; username: string }>();
+import type { Timesheet } from './timebot.js';
 
-  const browser = await puppeteer.launch({
-    devtools: true,
-    executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    headless: false,
-    // dumpio: true,
-    timeout: 10_000
-    // slowMo: 50
+type ProgramOptions = {
+  dryRun: boolean;
+  envFile?: string;
+  executablePath?: string;
+  headed: boolean;
+  password?: string;
+  username?: string;
+  verbose: boolean;
+};
+
+const program = new Command();
+
+program
+  .name('dtb')
+  .description(packageConfig.description)
+  .version(packageConfig.version)
+  .allowExcessArguments(false)
+  .addOption(new Option('-u, --username <username>', 'portal username').env('TIMEBOT_USERNAME'))
+  .addOption(
+    new Option('-p, --password <password>', 'portal password (prefer the env var or --env-file)').env(
+      'TIMEBOT_PASSWORD'
+    )
+  )
+  .option('--env-file <path>', 'read TIMEBOT_USERNAME and TIMEBOT_PASSWORD from a dotenv file')
+  .option('--dry-run', 'do every step except the final password confirmation', false)
+  .option('--headed', 'show the browser window', false)
+  .addOption(
+    new Option('--executable-path <path>', 'Chrome executable (default: the installed Google Chrome)').env(
+      'TIMEBOT_CHROME_PATH'
+    )
+  )
+  .option('-v, --verbose', 'log each step', false)
+  .action(async function (this: Command) {
+    const options = this.opts<ProgramOptions>();
+    const fileEnv = options.envFile ? parseEnv(await readFile(options.envFile, 'utf8')) : {};
+    const username = options.username ?? fileEnv.TIMEBOT_USERNAME;
+    const password = options.password ?? fileEnv.TIMEBOT_PASSWORD;
+    if (!username || !password) {
+      this.error('error: missing credentials: set TIMEBOT_USERNAME and TIMEBOT_PASSWORD, or pass --env-file');
+    }
+
+    try {
+      const { approved, latest } = await approveTimesheets({
+        dryRun: options.dryRun,
+        executablePath: options.executablePath,
+        headed: options.headed,
+        log: (message) => {
+          if (options.verbose) {
+            console.error(`${timestamp()} ${message}`);
+          }
+        },
+        password,
+        username
+      });
+      if (approved.length > 0) {
+        const verb = options.dryRun ? 'Dry run, ready to approve' : 'Approved';
+        approved.forEach((sheet) => console.log(`${timestamp()} ${verb} timesheet ${describe(sheet)}`));
+      } else if (latest) {
+        console.log(`${timestamp()} Nothing to approve: timesheet ${describe(latest)} is already approved`);
+      } else {
+        console.log(`${timestamp()} Nothing to approve: no timesheets found`);
+      }
+    } catch (err) {
+      console.error(`${timestamp()} Error: ${err instanceof Error ? err.message : String(err)}`);
+      process.exitCode = 1;
+    }
   });
 
-  const page = await browser.newPage();
-
-  await page.setViewport({ height: 1024, width: 1080 });
-
-  await page.goto('https://portailrh-rech.comtl.rtss.qc.ca/');
-
-  await page.waitForSelector('#kc-form');
-  await page.type('#username', username);
-  await page.type('#password', password);
-  await page.click('#kc-login');
-
-  const menuFrame = await page.waitForFrame((frame) => frame.name() === 'Menu');
-  await menuFrame.waitForSelector('a');
-
-  (await menuFrame.waitForSelector('::-p-text(Relevé de présence)', { visible: true }).then((el) => el!.click()))!;
-
-  (await menuFrame.waitForSelector("::-p-text(Relevé de l'employé)").then((el) => el!.click()))!;
-
-  const actionBarFrame = await page.waitForFrame((frame) => frame.name() === 'WorkspaceActionBarDoc');
-  await actionBarFrame.waitForSelector('td[title="Approbation du relevé"]').then((el) => el!.click());
-
-  const confirmationFrame = await page.waitForFrame((frame) => frame.name() === 'Confirmation');
-
-  await confirmationFrame.waitForSelector('input[name="password"]').then(async (el) => {
-    await el!.focus();
-    await el!.click();
-    await el!.type(password, { delay: 200 });
-  });
-
-  await confirmationFrame.waitForSelector('input[name="OK"]').then((el) => el!.click());
-
-  // await new Promise((r) => setTimeout(r, 30000));
-
-  await browser.close();
+function describe(sheet: Timesheet) {
+  return `${sheet.period} (${sheet.start} to ${sheet.end})`;
 }
 
-async function main() {
-  const program = new Command();
-
-  program.allowExcessArguments(false);
-  program.allowUnknownOption(true);
-
-  program.name(packageConfig.name);
-  program.version(packageConfig.version);
-
-  program.requiredOption('-p, --password <string>');
-  program.requiredOption('-u, --username <string>');
-
-  program.action(action);
-
-  await program.parseAsync(process.argv);
+function timestamp() {
+  return new Date().toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' });
 }
 
-await main();
+await program.parseAsync(process.argv);
