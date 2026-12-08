@@ -24,26 +24,33 @@ nothing, so it is safe to run every day.
 Requires Node.js 22+ and Google Chrome.
 
 ```sh
-git clone https://github.com/DouglasNeuroInformatics/timebot.git
-cd timebot
-pnpm install
-pnpm build
+npm install -g @douglasneuroinformatics/timebot
 ```
 
-Then run `node dist/main.js` (or `pnpm link --global` to get a `dtb` command).
+This installs the `dtb` command. To upgrade later, run `npm update -g @douglasneuroinformatics/timebot`.
 
 ## Usage
 
-Put your portal credentials in a dotenv file and make it readable only by you:
+Put your portal credentials in a file that only you can read:
 
 ```sh
-cp .env.example .env   # then fill in TIMEBOT_USERNAME and TIMEBOT_PASSWORD
-chmod 600 .env
+mkdir -p ~/.config/timebot
+touch ~/.config/timebot/.env
+chmod 600 ~/.config/timebot/.env
 ```
 
+Then add these two lines to `~/.config/timebot/.env` with any editor:
+
 ```sh
-dtb --env-file .env --dry-run   # every step except the final password confirmation
-dtb --env-file .env             # approve for real
+TIMEBOT_USERNAME=your-username
+TIMEBOT_PASSWORD=your-password
+```
+
+Try a dry run first, then approve for real:
+
+```sh
+dtb --env-file ~/.config/timebot/.env --dry-run   # every step except the final password confirmation
+dtb --env-file ~/.config/timebot/.env             # approve for real
 ```
 
 Each run prints one line, for example:
@@ -74,8 +81,10 @@ automatically if a run fails.
 
 ### macOS (launchd)
 
-launchd runs a missed job when the Mac wakes up, so this works on a laptop that sleeps overnight. Use absolute
-paths: launchd does not load your shell profile (`which node` shows the path to use).
+launchd runs a missed job when the Mac wakes up, so this works on a laptop that sleeps overnight. launchd does
+not load your shell profile, so it can't find `node` on its own: replace `/path/to/node` and `/path/to/dtb` with
+the output of `which node` and `which dtb`, and `YOU` with your macOS username. If you use nvm, these paths change
+when you switch Node versions, so reinstall timebot and update the plist when you do.
 
 `~/Library/LaunchAgents/ca.douglas.timebot.plist`:
 
@@ -89,9 +98,9 @@ paths: launchd does not load your shell profile (`which node` shows the path to 
   <key>ProgramArguments</key>
   <array>
     <string>/path/to/node</string>
-    <string>/path/to/timebot/dist/main.js</string>
+    <string>/path/to/dtb</string>
     <string>--env-file</string>
-    <string>/path/to/timebot/.env</string>
+    <string>/Users/YOU/.config/timebot/.env</string>
   </array>
   <key>StartCalendarInterval</key>
   <array>
@@ -117,6 +126,19 @@ tail ~/Library/Logs/timebot.log
 
 ### Linux (cron)
 
+As with launchd, use the absolute paths from `which node` and `which dtb`:
+
 ```cron
-0 9 * * 1-5  /path/to/node /path/to/timebot/dist/main.js --env-file /path/to/timebot/.env >> ~/timebot.log 2>&1
+0 9 * * 1-5  /path/to/node /path/to/dtb --env-file $HOME/.config/timebot/.env >> $HOME/timebot.log 2>&1
+```
+
+## Development
+
+```sh
+git clone https://github.com/DouglasNeuroInformatics/timebot.git
+cd timebot
+pnpm install
+pnpm build
+cp .env.example .env   # then fill in your credentials
+node dist/main.js --env-file .env --dry-run --verbose
 ```
