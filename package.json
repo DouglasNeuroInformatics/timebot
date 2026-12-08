@@ -2,7 +2,7 @@
   "name": "@douglasneuroinformatics/timebot",
   "type": "module",
   "version": "0.0.11",
-  "packageManager": "pnpm@10.28.2",
+  "packageManager": "pnpm@11.8.0",
   "description": "An automated timesheet helper for the Douglas Research Centre",
   "author": "Joshua Unrau",
   "license": "Apache-2.0",
@@ -53,8 +53,5 @@
     "extends": [
       "@douglasneuroinformatics/semantic-release"
     ]
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": []
   }
 }
