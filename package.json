@@ -17,6 +17,10 @@
   "bin": {
     "dtb": "./dist/main.js"
   },
+  "files": [
+    "/dist",
+    "/src"
+  ],
   "engines": {
     "node": ">=22.0.0"
   },
