@@ -1,0 +1,18 @@
+name: Release
+on:
+  push:
+    branches: ['main']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+    uses: DouglasNeuroinformatics/semantic-release/.github/workflows/release.yaml@main
+    with:
+      build-command: pnpm build
+      lint-command: pnpm lint
