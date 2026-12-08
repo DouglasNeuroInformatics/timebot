@@ -1,7 +1,7 @@
 {
   "name": "@douglasneuroinformatics/timebot",
   "type": "module",
-  "version": "0.0.11",
+  "version": "0.0.1",
   "packageManager": "pnpm@11.8.0",
   "description": "An automated timesheet helper for the Douglas Research Centre",
   "author": "Joshua Unrau",
