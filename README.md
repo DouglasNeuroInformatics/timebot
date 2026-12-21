@@ -82,9 +82,14 @@ automatically if a run fails.
 ### macOS (launchd)
 
 launchd runs a missed job when the Mac wakes up, so this works on a laptop that sleeps overnight. launchd does
-not load your shell profile, so it can't find `node` on its own: replace `/path/to/node` and `/path/to/dtb` with
-the output of `which node` and `which dtb`, and `YOU` with your macOS username. If you use nvm, these paths change
-when you switch Node versions, so reinstall timebot and update the plist when you do.
+not load your shell profile, so it can't find `node` on its own. In the plist below, replace:
+
+- `/path/to/dtb` with the output of `which dtb`
+- `/path/to/node-dir` with the directory that contains `node` (`dirname "$(which node)"`)
+- `YOU` with your macOS username
+
+If you use a Node version manager, these paths can change when you switch versions (nvm) or open a new shell (fnm),
+so use a `node` with a stable path, such as `/opt/homebrew/bin` from Homebrew, if you have one.
 
 `~/Library/LaunchAgents/ca.douglas.timebot.plist`:
 
@@ -97,11 +102,15 @@ when you switch Node versions, so reinstall timebot and update the plist when yo
   <string>ca.douglas.timebot</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/path/to/node</string>
     <string>/path/to/dtb</string>
     <string>--env-file</string>
     <string>/Users/YOU/.config/timebot/.env</string>
   </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/path/to/node-dir:/usr/bin:/bin</string>
+  </dict>
   <key>StartCalendarInterval</key>
   <array>
     <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
@@ -126,10 +135,10 @@ tail ~/Library/Logs/timebot.log
 
 ### Linux (cron)
 
-As with launchd, use the absolute paths from `which node` and `which dtb`:
+As with launchd, use the absolute path from `which dtb` and the directory that contains `node`:
 
 ```cron
-0 9 * * 1-5  /path/to/node /path/to/dtb --env-file $HOME/.config/timebot/.env >> $HOME/timebot.log 2>&1
+0 9 * * 1-5  PATH=/path/to/node-dir:/usr/bin:/bin /path/to/dtb --env-file $HOME/.config/timebot/.env >> $HOME/timebot.log 2>&1
 ```
 
 ## Development

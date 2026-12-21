@@ -127,6 +127,13 @@ async function login(page: Page, username: string, password: string) {
     }
     return evaluateIn(page, 'Menu', () => document.querySelectorAll('a').length > 0);
   });
+
+  // The menu appears before the rest of the portal has loaded, and using it that early can leave the action bar on its
+  // "Not Found" placeholder for the whole session. Give the page and its frames time to load, but carry on if something
+  // never finishes: the steps that follow check the frames they need.
+  await poll('the rest of the portal to load', () => page.evaluate(() => document.readyState === 'complete')).catch(
+    () => null
+  );
 }
 
 /** Open "Relevé de présence > Relevé de l'employé" from the menu and read the list of timesheets */
@@ -147,7 +154,8 @@ async function openTimesheetList(page: Page): Promise<Timesheet[]> {
       page,
       'WorkspaceListWorkList',
       (marker) => {
-        if (Reflect.has(window, marker)) {
+        // Until the frame has loaded, rows are missing and the portal ignores clicks on the links
+        if (Reflect.has(window, marker) || document.readyState !== 'complete') {
           return null;
         }
         const rows = [...document.querySelectorAll('tr')].filter((row) =>
@@ -181,13 +189,24 @@ async function openTimesheet(page: Page, sheet: Timesheet) {
       page,
       'TimeSheetDocumentPage',
       (start, end, marker) => {
+        if (Reflect.has(window, marker) || document.readyState !== 'complete') {
+          return false;
+        }
         const text = document.body.innerText;
-        return !Reflect.has(window, marker) && text.includes(start) && text.includes(end);
+        return text.includes(start) && text.includes(end);
       },
       sheet.start,
       sheet.end,
       STALE_MARKER
     );
+
+  // Let the default timesheet finish loading, so it is not reloaded for nothing. If it never loads, carry on: clicking
+  // the link below opens the right one.
+  await poll(
+    'the document pane to load',
+    () => evaluateIn(page, 'TimeSheetDocumentPage', () => document.readyState === 'complete'),
+    10_000
+  ).catch(() => null);
 
   if (!(await isShowing().catch(() => false))) {
     await waitForIdle(page);
@@ -201,7 +220,10 @@ async function openTimesheet(page: Page, sheet: Timesheet) {
     evaluateIn(
       page,
       'WorkspaceActionBarDoc',
-      (marker) => !Reflect.has(window, marker) && document.querySelector('td[title]') !== null,
+      (marker) =>
+        !Reflect.has(window, marker) &&
+        document.readyState === 'complete' &&
+        document.querySelector('td[title]') !== null,
       STALE_MARKER
     )
   );
@@ -283,7 +305,7 @@ async function visiblePrompt(page: Page): Promise<null | string> {
   });
 }
 
-/** Wait until the portal is not processing a request */
+/** Wait until the portal is not processing a request (its frames may still be loading the response) */
 async function waitForIdle(page: Page) {
   await poll('the portal to finish processing', () =>
     evaluateIn(page, 'Confirmation', () => {
