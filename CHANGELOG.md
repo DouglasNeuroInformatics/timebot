@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.1](https://github.com/DouglasNeuroInformatics/timebot/compare/v1.0.0...v1.0.1) (2026-12-21)
+
+### Bug Fixes
+
+* wait for portal frames to load before using them ([18b7653](https://github.com/DouglasNeuroInformatics/timebot/commit/18b76536fb098eaed1791a7b59edf4444547415c))
+
 ## 1.0.0 (2026-12-08)
 
 ### Features
